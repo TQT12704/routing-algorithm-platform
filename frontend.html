@@ -1,0 +1,1767 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Routing Algorithm Learning Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { box-sizing: border-box; }
+        * { font-family: 'Space Grotesk', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .graph-canvas {
+            background:
+                    radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+                    radial-gradient(circle at 80% 20%, rgba(168, 85, 247, 0.1) 0%, transparent 50%),
+                    linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        .node {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .node:hover { filter: brightness(1.2); }
+        .node.visited { animation: pulse 0.5s ease-out; }
+        .node.current { animation: glow 1s ease-in-out infinite; }
+        .node.path { filter: brightness(1.3); }
+
+        .edge { transition: all 0.3s ease; }
+        .edge.visited { stroke: #22c55e; stroke-width: 3; }
+        .edge.path { stroke: #facc15; stroke-width: 4; animation: dash 1s linear infinite; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes glow {
+            0%, 100% { filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); }
+            50% { filter: drop-shadow(0 0 20px rgba(59, 130, 246, 0.8)); }
+        }
+
+        @keyframes dash { to { stroke-dashoffset: -20; } }
+
+        .card-gradient {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+            backdrop-filter: blur(10px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            border-color: rgba(59, 130, 246, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .step-card {
+            background: rgba(30, 41, 59, 0.6);
+            border-left: 3px solid #3b82f6;
+        }
+        .step-card.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-left-color: #22c55e;
+        }
+
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: rgba(30, 41, 59, 0.5); }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 3px;
+        }
+
+        .table-row:hover { background: rgba(59, 130, 246, 0.1); }
+    </style>
+</head>
+<body class="h-full bg-slate-900 text-slate-100 overflow-auto">
+<div id="app" class="h-full w-full flex flex-col">
+
+    <!-- Comparison Modal -->
+    <div id="comparison-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-xl border border-slate-700 max-w-5xl w-full max-h-[92vh] overflow-auto">
+
+            <!-- Header -->
+            <div class="sticky top-0 bg-slate-800 border-b border-slate-700 px-6 py-4 flex items-center justify-between z-10">
+                <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    So Sánh Thuật Toán
+                </h2>
+                <button onclick="closeComparisonModal()" class="p-2 rounded-lg hover:bg-slate-700 transition-colors">
+                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-6">
+
+                <!-- Loading / Status -->
+                <div id="cmp-loading" class="flex items-center justify-center gap-3 py-8">
+                    <div class="w-5 h-5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin"></div>
+                    <span id="cmp-loading-text" class="text-slate-400 text-sm">Đang gọi 3 API song song...</span>
+                </div>
+
+                <!-- Cards side-by-side (hidden until loaded) -->
+                <div id="cmp-cards" class="hidden grid grid-cols-3 gap-4"></div>
+
+                <!-- Bar charts -->
+                <div id="cmp-charts" class="hidden grid grid-cols-2 gap-4">
+                    <!-- Steps chart -->
+                    <div class="card-gradient rounded-lg border border-slate-700 p-4">
+                        <h3 class="text-xs font-semibold text-slate-300 mb-3 flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 text-blue-400" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+                            Số bước thực hiện
+                        </h3>
+                        <div id="chart-steps" class="space-y-2"></div>
+                    </div>
+                    <!-- Time chart -->
+                    <div class="card-gradient rounded-lg border border-slate-700 p-4">
+                        <h3 class="text-xs font-semibold text-slate-300 mb-3 flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            Thời gian thực thi (ms)
+                        </h3>
+                        <div id="chart-time" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Complexity table -->
+                <div id="cmp-complexity" class="hidden card-gradient rounded-lg border border-slate-700 overflow-hidden">
+                    <div class="px-4 py-3 border-b border-slate-700 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 11h.01M12 11h.01M15 11h.01M4 19h16a2 2 0 002-2V7a2 2 0 00-2-2H4a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span class="text-sm font-semibold text-slate-200">Bảng độ phức tạp lý thuyết</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead class="bg-slate-700/40">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Thuật toán</th>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Thời gian</th>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Không gian</th>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Cạnh âm?</th>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Chu trình âm?</th>
+                                <th class="px-4 py-2 text-left text-slate-400 font-medium">Phù hợp khi</th>
+                            </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-700/50">
+                            <tr class="hover:bg-slate-700/20">
+                                <td class="px-4 py-2.5 font-semibold text-blue-400">Dijkstra</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O((V+E) log V)</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O(V)</td>
+                                <td class="px-4 py-2.5 text-red-400">✗ Không</td>
+                                <td class="px-4 py-2.5 text-red-400">✗ Không</td>
+                                <td class="px-4 py-2.5 text-slate-300">Đồ thị thưa, không có cạnh âm</td>
+                            </tr>
+                            <tr class="hover:bg-slate-700/20">
+                                <td class="px-4 py-2.5 font-semibold text-purple-400">Bellman-Ford</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O(V·E)</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O(V)</td>
+                                <td class="px-4 py-2.5 text-emerald-400">✓ Có</td>
+                                <td class="px-4 py-2.5 text-emerald-400">✓ Phát hiện được</td>
+                                <td class="px-4 py-2.5 text-slate-300">Có cạnh âm, cần phát hiện chu trình âm</td>
+                            </tr>
+                            <tr class="hover:bg-slate-700/20">
+                                <td class="px-4 py-2.5 font-semibold text-cyan-400">Floyd-Warshall</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O(V³)</td>
+                                <td class="px-4 py-2.5 mono text-slate-200">O(V²)</td>
+                                <td class="px-4 py-2.5 text-emerald-400">✓ Có</td>
+                                <td class="px-4 py-2.5 text-emerald-400">✓ Phát hiện được</td>
+                                <td class="px-4 py-2.5 text-slate-300">Cần tất cả cặp đường đi, V nhỏ</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Winner summary -->
+                <div id="cmp-summary" class="hidden card-gradient rounded-lg border border-slate-700/50 p-4 text-sm text-slate-300 leading-relaxed"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-slate-800/80 backdrop-blur-lg border-b border-slate-700/50 px-6 py-4 flex-shrink-0">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                        Routing Algorithm Learning Platform
+                    </h1>
+                    <p class="text-sm text-slate-400">Học tập giải thuật định tuyến với Spring Boot</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="connection-status" class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Spring Boot Connected
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex overflow-hidden">
+        <!-- Left Panel - Controls -->
+        <aside class="w-80 bg-slate-800/50 border-r border-slate-700/50 flex flex-col flex-shrink-0 overflow-y-auto scrollbar-thin">
+            <!-- Algorithm Selection -->
+            <div class="p-4 border-b border-slate-700/50">
+                <h2 class="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                    Chọn Giải Thuật
+                </h2>
+                <div class="space-y-2">
+                    <button onclick="selectAlgorithm('bellman-ford')" id="btn-bellman" class="w-full px-4 py-3 rounded-lg btn-primary text-white text-sm font-medium text-left flex items-center justify-between">
+                        <span>Bellman-Ford</span>
+                        <span class="text-xs opacity-70">O(VE)</span>
+                    </button>
+                    <button onclick="selectAlgorithm('floyd-warshall')" id="btn-floyd" class="w-full px-4 py-3 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center justify-between">
+                        <span>Floyd-Warshall</span>
+                        <span class="text-xs opacity-70">O(V³)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Graph Controls -->
+            <div class="p-4 border-b border-slate-700/50">
+                <h2 class="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/>
+                    </svg>
+                    Điều Khiển Đồ Thị
+                </h2>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Điểm bắt đầu</label>
+                        <select id="start-node" onchange="updateSelection()" class="w-full px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 focus:border-blue-500 focus:outline-none">
+                            <option value="A">Node A</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Điểm kết thúc</label>
+                        <select id="end-node" onchange="updateSelection()" class="w-full px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 focus:border-blue-500 focus:outline-none">
+                            <option value="F" selected>Node F</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <button onclick="runAlgorithm()" id="run-btn" class="w-full px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-all flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                        </svg>
+                        Tải dữ liệu từ API
+                    </button>
+
+                    <!-- Playback controls -->
+                    <div class="card-gradient rounded-lg border border-slate-700/50 p-3 space-y-3">
+                        <!-- Progress bar -->
+                        <div>
+                            <div class="flex justify-between text-xs text-slate-400 mb-1">
+                                <span>Bước <span id="pb-current">0</span> / <span id="pb-total">0</span></span>
+                                <span id="pb-desc" class="text-slate-500 truncate max-w-32 text-right"></span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden cursor-pointer" onclick="seekToClick(event)" id="progress-track">
+                                <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300" style="width:0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Buttons row -->
+                        <div class="flex items-center justify-between gap-1">
+                            <!-- Step back -->
+                            <button onclick="stepBack()" id="btn-step-back" title="Bước trước" class="flex-1 py-2 rounded-lg btn-secondary text-slate-300 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                            </button>
+
+                            <!-- Play/Pause -->
+                            <button onclick="togglePlayPause()" id="btn-play" title="Play / Pause" class="flex-1 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                                <svg id="icon-play" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                            </button>
+
+                            <!-- Step forward -->
+                            <button onclick="stepForward()" id="btn-step-fwd" title="Bước tiếp" class="flex-1 py-2 rounded-lg btn-secondary text-slate-300 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                            </button>
+
+                            <!-- Reset -->
+                            <button onclick="resetGraph()" title="Reset" class="flex-1 py-2 rounded-lg btn-secondary text-slate-300 flex items-center justify-center">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button onclick="compareAlgorithms()" class="w-full px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-sm font-medium flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                        </svg>
+                        So sánh thuật toán
+                    </button>
+                    <button onclick="toggleEditMode()" id="edit-mode-btn" class="w-full px-4 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                        </svg>
+                        Chỉnh sửa đồ thị
+                    </button>
+                </div>
+            </div>
+
+            <!-- Graph Templates -->
+            <div class="p-4 border-b border-slate-700/50">
+                <h2 class="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    Mẫu Đồ Thị
+                </h2>
+                <div class="space-y-2">
+                    <button onclick="loadTemplate('simple')" class="w-full px-3 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center gap-2">
+                        <span class="text-blue-400">●</span>
+                        Đồ thị đơn giản (6 nodes)
+                    </button>
+                    <button onclick="loadTemplate('complex')" class="w-full px-3 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center gap-2">
+                        <span class="text-purple-400">●</span>
+                        Đồ thị phức tạp (10 nodes)
+                    </button>
+                    <button onclick="loadTemplate('negative')" class="w-full px-3 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center gap-2">
+                        <span class="text-amber-400">●</span>
+                        Đồ thị âm (Bellman-Ford)
+                    </button>
+                    <button onclick="loadTemplate('complete')" class="w-full px-3 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center gap-2">
+                        <span class="text-emerald-400">◆◆◆</span>
+                        Đồ thị đầy đủ (5 nodes)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Edit Section -->
+            <div id="edit-section" class="p-4 border-b border-slate-700/50 hidden">
+                <h2 class="text-sm font-semibold text-emerald-300 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                    </svg>
+                    Chỉnh sửa cạnh
+                </h2>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Từ node</label>
+                            <select id="edit-from" class="w-full px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 focus:border-blue-500 focus:outline-none">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Đến node</label>
+                            <select id="edit-to" class="w-full px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 focus:border-blue-500 focus:outline-none">
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Khoảng cách (1-20)</label>
+                        <input type="number" id="edit-weight" min="1" max="20" value="5" class="w-full px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 focus:border-blue-500 focus:outline-none">
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="addOrUpdateEdge()" class="flex-1 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium flex items-center justify-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                            </svg>
+                            Thêm/Cập nhật
+                        </button>
+                        <button onclick="removeEdge()" class="flex-1 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-medium flex items-center justify-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                            Xóa
+                        </button>
+                    </div>
+                    <button onclick="addRandomNode()" class="w-full px-3 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium flex items-center justify-center gap-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Thêm node ngẫu nhiên
+                    </button>
+                </div>
+            </div>
+
+            <!-- Speed Control -->
+            <div class="p-4 border-b border-slate-700/50">
+                <label class="text-sm font-semibold text-slate-300 mb-2 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Tốc độ: <span id="speed-label" class="text-blue-400">1x</span>
+                </label>
+                <input type="range" id="speed-slider" min="0.5" max="3" step="0.5" value="1" onchange="updateSpeed()" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
+            </div>
+
+            <!-- Algorithm Info -->
+            <div class="p-4 border-t border-slate-700/50">
+                <h2 class="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Thông Tin Giải Thuật
+                </h2>
+                <div id="algorithm-info" class="space-y-3 text-sm"></div>
+            </div>
+        </aside>
+
+        <!-- Center - Graph Visualization -->
+        <section class="flex-1 flex flex-col overflow-hidden">
+            <div class="graph-canvas flex-1 relative overflow-hidden" id="graph-container">
+                <svg id="graph-svg" class="w-full h-full">
+                    <g id="edges-layer"></g>
+                    <g id="nodes-layer"></g>
+                </svg>
+
+                <!-- Legend -->
+                <div class="absolute bottom-4 left-4 card-gradient rounded-lg p-3 border border-slate-700/50">
+                    <h3 class="text-xs font-semibold text-slate-300 mb-2">Chú thích</h3>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-blue-500 to-blue-600"></div>
+                            <span class="text-slate-400">Chưa thăm</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-amber-500 to-amber-600"></div>
+                            <span class="text-slate-400">Đang xét</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600"></div>
+                            <span class="text-slate-400">Đã thăm</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-purple-500 to-purple-600"></div>
+                            <span class="text-slate-400">Đường đi</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats Panel -->
+                <div class="absolute top-4 right-4 card-gradient rounded-lg p-4 border border-slate-700/50 min-w-48">
+                    <h3 class="text-xs font-semibold text-slate-300 mb-3">Thống kê</h3>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Bước hiện tại:</span>
+                            <span id="current-step" class="font-mono text-blue-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Nodes đã thăm:</span>
+                            <span id="visited-count" class="font-mono text-emerald-400">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Khoảng cách:</span>
+                            <span id="distance-value" class="font-mono text-purple-400">∞</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step Visualization -->
+            <div class="h-32 bg-slate-800/50 border-t border-slate-700/50 p-4 overflow-auto scrollbar-thin flex-shrink-0">
+                <h3 class="text-sm font-semibold text-slate-300 mb-2">Các bước thực hiện</h3>
+                <div id="steps-container" class="flex gap-2 overflow-x-auto pb-2">
+                    <div class="step-card active rounded-lg p-3 min-w-48 flex-shrink-0">
+                        <div class="text-xs text-slate-400 mb-1">Bước 0</div>
+                        <div class="text-sm text-slate-200">Khởi tạo: dist[A] = 0</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Panel - Distance Table -->
+        <aside class="w-96 bg-slate-800/50 border-l border-slate-700/50 flex flex-col flex-shrink-0 overflow-hidden">
+            <div class="flex border-b border-slate-700/50 flex-shrink-0">
+                <button onclick="switchTab('table')" id="tab-table" class="flex-1 px-2 py-3 text-xs font-medium text-blue-400 border-b-2 border-blue-400 bg-slate-800/30">
+                    Khoảng Cách
+                </button>
+                <button onclick="switchTab('code')" id="tab-code" class="flex-1 px-2 py-3 text-xs font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-300">
+                    Java Code
+                </button>
+                <button onclick="switchTab('ai')" id="tab-ai" class="flex-1 px-2 py-3 text-xs font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-300 flex items-center justify-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                    AI Tutor
+                </button>
+            </div>
+
+            <!-- Table Content -->
+            <div id="content-table" class="flex-1 overflow-hidden flex flex-col">
+                <div class="flex-1 overflow-auto scrollbar-thin p-4">
+                    <div class="card-gradient rounded-lg border border-slate-700/50 overflow-hidden">
+                        <table class="w-full text-sm">
+                            <thead class="sticky top-0 bg-slate-700/50 backdrop-blur-sm">
+                            <tr class="bg-slate-700/30">
+                                <th class="px-3 py-2 text-left text-xs font-semibold text-slate-300">Node</th>
+                                <th class="px-3 py-2 text-left text-xs font-semibold text-slate-300">Distance</th>
+                                <th class="px-3 py-2 text-left text-xs font-semibold text-slate-300">Previous</th>
+                                <th class="px-3 py-2 text-left text-xs font-semibold text-slate-300">Status</th>
+                            </tr>
+                            </thead>
+                            <tbody id="distance-table"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Priority Queue -->
+                    <div class="mt-4">
+                        <h3 class="text-sm font-semibold text-slate-300 mb-2">Priority Queue</h3>
+                        <div id="priority-queue" class="card-gradient rounded-lg p-3 border border-slate-700/50 min-h-16 flex flex-wrap gap-2">
+                            <span class="px-2 py-1 rounded bg-blue-500/20 text-blue-400 text-xs mono">(A, 0)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Code Content -->
+            <div id="content-code" class="flex-1 p-4 overflow-auto scrollbar-thin hidden">
+                <div class="card-gradient rounded-lg border border-slate-700/50 overflow-hidden">
+                    <div class="bg-slate-700/30 px-3 py-2 border-b border-slate-700/50">
+                        <span class="text-xs font-medium text-slate-300">BellmanFordService.java</span>
+                    </div>
+                    <pre id="code-display" class="p-4 text-xs mono text-slate-300 overflow-x-auto"><code></code></pre>
+                </div>
+            </div>
+
+            <!-- AI Tutor Content -->
+            <div id="content-ai" class="flex-1 flex flex-col overflow-hidden hidden">
+                <!-- Chat messages -->
+                <div id="ai-messages" class="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3">
+                    <!-- Welcome message -->
+                    <div class="flex gap-2">
+                        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                        </div>
+                        <div class="flex-1">
+                            <p class="text-xs font-semibold text-violet-400 mb-1">AI Tutor</p>
+                            <div class="bg-slate-700/50 rounded-lg rounded-tl-none p-3 text-sm text-slate-200 leading-relaxed">
+                                Xin chào! Hãy chạy một thuật toán bất kỳ, sau đó hỏi tôi bất cứ điều gì về kết quả — tại sao chọn đường đi này, thuật toán hoạt động thế nào, hay bất kỳ câu hỏi nào khác.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick question chips -->
+                <div id="ai-quick-questions" class="px-4 py-2 flex gap-2 flex-wrap border-t border-slate-700/50">
+                    <button onclick="askQuickQuestion('Tại sao đây là đường đi ngắn nhất?')" class="px-2 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs hover:bg-violet-500/30 transition-colors">Tại sao ngắn nhất?</button>
+                    <button onclick="askQuickQuestion('So sánh với các thuật toán khác?')" class="px-2 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs hover:bg-blue-500/30 transition-colors">So sánh thuật toán?</button>
+                    <button onclick="askQuickQuestion('Giải thích từng bước chi tiết?')" class="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs hover:bg-emerald-500/30 transition-colors">Giải thích bước?</button>
+                    <button onclick="askQuickQuestion('Độ phức tạp của thuật toán này?')" class="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs hover:bg-amber-500/30 transition-colors">Độ phức tạp?</button>
+                </div>
+
+                <!-- Input area -->
+                <div class="p-3 border-t border-slate-700/50 flex-shrink-0">
+                    <div class="flex gap-2">
+                        <input
+                                id="ai-input"
+                                type="text"
+                                placeholder="Hỏi về kết quả vừa chạy..."
+                                class="flex-1 px-3 py-2 rounded-lg bg-slate-700/50 border border-slate-600/50 text-sm text-slate-200 placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+                                onkeydown="if(event.key==='Enter') sendAiQuestion()"
+                        />
+                        <button
+                                onclick="sendAiQuestion()"
+                                id="ai-send-btn"
+                                class="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white transition-colors flex items-center justify-center"
+                        >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </main>
+</div>
+
+<script>
+    // ==================== SPRING BOOT API CONFIGURATION ====================
+    const API_BASE_URL = 'http://localhost:8080/api';
+
+    // Graph state
+    const graphData = {
+        nodes: [
+            { id: 'A', x: 100, y: 200 },
+            { id: 'B', x: 250, y: 100 },
+            { id: 'C', x: 250, y: 300 },
+            { id: 'D', x: 450, y: 100 },
+            { id: 'E', x: 450, y: 300 },
+            { id: 'F', x: 600, y: 200 }
+        ],
+        edges: [
+            { from: 'A', to: 'B', weight: 4 },
+            { from: 'A', to: 'C', weight: 2 },
+            { from: 'B', to: 'C', weight: 1 },
+            { from: 'B', to: 'D', weight: 5 },
+            { from: 'C', to: 'D', weight: 8 },
+            { from: 'C', to: 'E', weight: 10 },
+            { from: 'D', to: 'E', weight: 2 },
+            { from: 'D', to: 'F', weight: 6 },
+            { from: 'E', to: 'F', weight: 3 }
+        ]
+    };
+
+    let currentAlgorithm = 'bellman-ford';
+    let animationSpeed = 1;
+    let currentStepIndex = 0;
+    let isRunning = false;
+    let algorithmResult = null;
+    let animationTimeout = null;
+
+    // ==================== BACKEND API CALLS ====================
+
+    // Execute algorithm via backend
+    async function callAlgorithmAPI() {
+        const startNode = document.getElementById('start-node').value;
+        const endNode = document.getElementById('end-node').value;
+
+        const requestBody = {
+            nodes: graphData.nodes,
+            edges: graphData.edges,
+            startNode: startNode,
+            endNode: endNode,
+            algorithm: currentAlgorithm
+        };
+
+        try {
+            showNotification('Đang gọi Spring Boot API...', 'info');
+
+            const response = await fetch(`${API_BASE_URL}/algorithm/execute`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestBody)
+            });
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const data = await response.json();
+            algorithmResult = data;
+
+            updateConnectionStatus(true);
+            showNotification('✅ Thành công! Mở tab AI Tutor để hỏi về kết quả.', 'success');
+            notifyAiTutorReady();
+
+            return data;
+        } catch (error) {
+            console.error('API Error:', error);
+            updateConnectionStatus(false);
+            showNotification('❌ Lỗi kết nối backend!', 'error');
+            throw error;
+        }
+    }
+
+    // Load template from backend
+    async function loadTemplate(name) {
+        try {
+            showNotification(`Đang tải template ${name}...`, 'info');
+
+            const response = await fetch(`${API_BASE_URL}/graph/template/${name}`);
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const data = await response.json();
+
+            if (data.success && data.graph) {
+                graphData.nodes = data.graph.nodes;
+                graphData.edges = data.graph.edges;
+                updateNodeSelects();
+                drawGraph();
+                resetGraph();
+                showNotification(data.message, 'success');
+            }
+        } catch (error) {
+            console.error('Load template error:', error);
+            showNotification('❌ Lỗi khi tải template!', 'error');
+        }
+    }
+
+    // Add or update edge via backend
+    async function addOrUpdateEdge() {
+        const from = document.getElementById('edit-from').value;
+        const to = document.getElementById('edit-to').value;
+        const weight = parseInt(document.getElementById('edit-weight').value);
+
+        if (from === to) {
+            showNotification('❌ Không thể tạo cạnh tự vòng!', 'error');
+            return;
+        }
+
+        if (weight < 1 || weight > 20) {
+            showNotification('❌ Khoảng cách phải từ 1 đến 20!', 'error');
+            return;
+        }
+
+        try {
+            showNotification('Đang thêm/cập nhật cạnh...', 'info');
+
+            const response = await fetch(`${API_BASE_URL}/graph/edge`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nodes: graphData.nodes,
+                    edges: graphData.edges,
+                    from: from,
+                    to: to,
+                    weight: weight
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success && data.graph) {
+                graphData.nodes = data.graph.nodes;
+                graphData.edges = data.graph.edges;
+                drawGraph();
+                showNotification(data.message, 'success');
+            } else {
+                showNotification(data.message || 'Lỗi không xác định', 'error');
+            }
+        } catch (error) {
+            console.error('Add edge error:', error);
+            showNotification('❌ Lỗi khi thêm cạnh!', 'error');
+        }
+    }
+
+    // Remove edge via backend
+    async function removeEdge() {
+        const from = document.getElementById('edit-from').value;
+        const to = document.getElementById('edit-to').value;
+
+        try {
+            showNotification('Đang xóa cạnh...', 'info');
+
+            const response = await fetch(`${API_BASE_URL}/graph/edge`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nodes: graphData.nodes,
+                    edges: graphData.edges,
+                    from: from,
+                    to: to
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success && data.graph) {
+                graphData.nodes = data.graph.nodes;
+                graphData.edges = data.graph.edges;
+                drawGraph();
+                showNotification(data.message, 'success');
+            } else {
+                showNotification(data.message || 'Lỗi không xác định', 'error');
+            }
+        } catch (error) {
+            console.error('Remove edge error:', error);
+            showNotification('❌ Lỗi khi xóa cạnh!', 'error');
+        }
+    }
+
+    // Add random node via backend
+    async function addRandomNode() {
+        try {
+            showNotification('Đang thêm node...', 'info');
+
+            const response = await fetch(`${API_BASE_URL}/graph/node/random`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nodes: graphData.nodes,
+                    edges: graphData.edges
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success && data.graph) {
+                graphData.nodes = data.graph.nodes;
+                graphData.edges = data.graph.edges;
+                updateNodeSelects();
+                drawGraph();
+                showNotification(`✅ ${data.message}`, 'success');
+            } else {
+                showNotification(data.message || 'Lỗi không xác định', 'error');
+            }
+        } catch (error) {
+            console.error('Add node error:', error);
+            showNotification('❌ Lỗi khi thêm node!', 'error');
+        }
+    }
+
+    function updateConnectionStatus(connected) {
+        const el = document.getElementById('connection-status');
+        if (connected) {
+            el.className = 'px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center gap-2';
+            el.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>Spring Boot Connected';
+        } else {
+            el.className = 'px-3 py-1 rounded-full bg-red-500/20 text-red-400 text-xs font-medium flex items-center gap-2';
+            el.innerHTML = '<span class="w-2 h-2 rounded-full bg-red-400"></span>Backend Disconnected';
+        }
+    }
+
+    // ==================== GRAPH VISUALIZATION ====================
+    function drawGraph() {
+        const svg = document.getElementById('graph-svg');
+        const container = document.getElementById('graph-container');
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        const scaleX = width / 750;
+        const scaleY = height / 400;
+        const scale = Math.min(scaleX, scaleY, 1.5);
+        const offsetX = (width - 700 * scale) / 2;
+        const offsetY = (height - 400 * scale) / 2;
+
+        const scaledNodes = graphData.nodes.map(n => ({
+            ...n,
+            x: n.x * scale + offsetX,
+            y: n.y * scale + offsetY
+        }));
+
+        // Draw edges
+        const edgesLayer = document.getElementById('edges-layer');
+        edgesLayer.innerHTML = '';
+
+        graphData.edges.forEach(edge => {
+            const from = scaledNodes.find(n => n.id === edge.from);
+            const to = scaledNodes.find(n => n.id === edge.to);
+
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', from.x);
+            line.setAttribute('y1', from.y);
+            line.setAttribute('x2', to.x);
+            line.setAttribute('y2', to.y);
+            line.setAttribute('stroke', 'rgba(148, 163, 184, 0.3)');
+            line.setAttribute('stroke-width', '2');
+            line.setAttribute('stroke-dasharray', '10,5');
+            line.setAttribute('class', 'edge');
+            line.setAttribute('id', `edge-${edge.from}-${edge.to}`);
+            edgesLayer.appendChild(line);
+
+            const midX = (from.x + to.x) / 2;
+            const midY = (from.y + to.y) / 2;
+
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('x', midX - 12);
+            rect.setAttribute('y', midY - 10);
+            rect.setAttribute('width', '24');
+            rect.setAttribute('height', '20');
+            rect.setAttribute('rx', '4');
+            rect.setAttribute('fill', 'rgba(30, 41, 59, 0.9)');
+            rect.setAttribute('stroke', 'rgba(148, 163, 184, 0.2)');
+            edgesLayer.appendChild(rect);
+
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('x', midX);
+            text.setAttribute('y', midY + 4);
+            text.setAttribute('text-anchor', 'middle');
+            text.setAttribute('fill', '#94a3b8');
+            text.setAttribute('font-size', '12');
+            text.setAttribute('font-family', 'JetBrains Mono');
+            text.textContent = edge.weight;
+            edgesLayer.appendChild(text);
+        });
+
+        // Draw nodes
+        const nodesLayer = document.getElementById('nodes-layer');
+        nodesLayer.innerHTML = '';
+
+        const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+        defs.innerHTML = `
+        <linearGradient id="nodeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#3b82f6"/><stop offset="100%" style="stop-color:#2563eb"/>
+        </linearGradient>
+        <linearGradient id="visitedGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#22c55e"/><stop offset="100%" style="stop-color:#16a34a"/>
+        </linearGradient>
+        <linearGradient id="currentGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#f59e0b"/><stop offset="100%" style="stop-color:#d97706"/>
+        </linearGradient>
+        <linearGradient id="pathGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" style="stop-color:#a855f7"/><stop offset="100%" style="stop-color:#7c3aed"/>
+        </linearGradient>
+    `;
+        svg.insertBefore(defs, svg.firstChild);
+
+        scaledNodes.forEach(node => {
+            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            g.setAttribute('class', 'node');
+            g.setAttribute('id', `node-${node.id}`);
+            g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
+
+            const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            glow.setAttribute('r', '35');
+            glow.setAttribute('fill', 'rgba(59, 130, 246, 0.1)');
+            glow.setAttribute('class', 'node-glow');
+            g.appendChild(glow);
+
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('r', '28');
+            circle.setAttribute('fill', 'url(#nodeGradient)');
+            circle.setAttribute('stroke', 'rgba(59, 130, 246, 0.5)');
+            circle.setAttribute('stroke-width', '2');
+            circle.setAttribute('class', 'node-circle');
+            g.appendChild(circle);
+
+            const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label.setAttribute('text-anchor', 'middle');
+            label.setAttribute('dy', '6');
+            label.setAttribute('fill', 'white');
+            label.setAttribute('font-size', '18');
+            label.setAttribute('font-weight', '600');
+            label.textContent = node.id;
+            g.appendChild(label);
+
+            const distLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            distLabel.setAttribute('text-anchor', 'middle');
+            distLabel.setAttribute('dy', '50');
+            distLabel.setAttribute('fill', '#94a3b8');
+            distLabel.setAttribute('font-size', '12');
+            distLabel.setAttribute('class', 'dist-label');
+            distLabel.textContent = '∞';
+            g.appendChild(distLabel);
+
+            nodesLayer.appendChild(g);
+        });
+    }
+
+    function updateNodeAppearance(nodeId, state) {
+        const node = document.getElementById(`node-${nodeId}`);
+        if (!node) return;
+
+        const circle = node.querySelector('.node-circle');
+        const glow = node.querySelector('.node-glow');
+
+        const states = {
+            current: { fill: 'url(#currentGradient)', stroke: 'rgba(245, 158, 11, 0.8)', glow: 'rgba(245, 158, 11, 0.2)' },
+            processing: { fill: 'url(#currentGradient)', stroke: 'rgba(245, 158, 11, 0.8)', glow: 'rgba(245, 158, 11, 0.2)' },
+            visited: { fill: 'url(#visitedGradient)', stroke: 'rgba(34, 197, 94, 0.8)', glow: 'rgba(34, 197, 94, 0.15)' },
+            path: { fill: 'url(#pathGradient)', stroke: 'rgba(168, 85, 247, 0.8)', glow: 'rgba(168, 85, 247, 0.2)' },
+            default: { fill: 'url(#nodeGradient)', stroke: 'rgba(59, 130, 246, 0.5)', glow: 'rgba(59, 130, 246, 0.1)' }
+        };
+
+        const style = states[state] || states.default;
+        circle.setAttribute('fill', style.fill);
+        circle.setAttribute('stroke', style.stroke);
+        glow.setAttribute('fill', style.glow);
+    }
+
+    function updateDistanceLabel(nodeId, distance) {
+        const node = document.getElementById(`node-${nodeId}`);
+        if (!node) return;
+        const label = node.querySelector('.dist-label');
+        if (label) {
+            label.textContent = (distance === 2147483647 || distance === Infinity) ? '∞' : distance;
+        }
+    }
+
+    function updateEdgeAppearance(from, to, state) {
+        let edge = document.getElementById(`edge-${from}-${to}`) || document.getElementById(`edge-${to}-${from}`);
+        if (!edge) return;
+
+        if (state === 'visited') {
+            edge.setAttribute('stroke', '#22c55e');
+            edge.setAttribute('stroke-width', '3');
+        } else if (state === 'path') {
+            edge.setAttribute('stroke', '#facc15');
+            edge.setAttribute('stroke-width', '4');
+        } else {
+            edge.setAttribute('stroke', 'rgba(148, 163, 184, 0.3)');
+            edge.setAttribute('stroke-width', '2');
+        }
+    }
+
+    // ==================== TABLE & UI UPDATES ====================
+    function updateDistanceTable(stepData) {
+        const tbody = document.getElementById('distance-table');
+        tbody.innerHTML = '';
+
+        if (!stepData) return;
+
+        graphData.nodes.forEach(node => {
+            const row = document.createElement('tr');
+            row.className = 'table-row border-t border-slate-700/30';
+
+            const distance = stepData.distances[node.id];
+            const previousNode = stepData.previous[node.id];
+            const status = stepData.status[node.id] || 'unvisited';
+
+            const statusMap = {
+                processing: { class: 'text-amber-400', text: 'Đang xét' },
+                visited: { class: 'text-emerald-400', text: 'Đã thăm' },
+                unvisited: { class: 'text-slate-400', text: 'Chưa thăm' }
+            };
+
+            const st = statusMap[status] || statusMap.unvisited;
+            const distText = (distance === 2147483647 || distance === Infinity) ? '◆◆◆' : distance;
+
+            row.innerHTML = `
+            <td class="px-3 py-2 font-medium text-slate-200">${node.id}</td>
+            <td class="px-3 py-2 mono ${(distance === 2147483647 || distance === Infinity) ? 'text-slate-500' : 'text-blue-400'}">${distText}</td>
+            <td class="px-3 py-2 mono text-purple-400">${previousNode || '-'}</td>
+            <td class="px-3 py-2 ${st.class}">${st.text}</td>
+        `;
+
+            tbody.appendChild(row);
+        });
+    }
+
+    function updatePriorityQueue(stepData) {
+        const container = document.getElementById('priority-queue');
+        if (!stepData || !stepData.priorityQueue || stepData.priorityQueue.length === 0) {
+            container.innerHTML = '<span class="text-slate-500 text-xs">Empty</span>';
+            return;
+        }
+
+        container.innerHTML = stepData.priorityQueue.map(item =>
+            `<span class="px-2 py-1 rounded bg-blue-500/20 text-blue-400 text-xs mono">${item}</span>`
+        ).join('');
+    }
+
+    function updateStats(stepData) {
+        document.getElementById('current-step').textContent = currentStepIndex;
+
+        if (stepData && stepData.status) {
+            const visitedCount = Object.values(stepData.status).filter(s => s === 'visited').length;
+            document.getElementById('visited-count').textContent = visitedCount;
+        }
+
+        const endNode = document.getElementById('end-node').value;
+        if (stepData && stepData.distances) {
+            const dist = stepData.distances[endNode];
+            document.getElementById('distance-value').textContent =
+                (dist === 2147483647 || dist === Infinity) ? '∞' : dist;
+        }
+    }
+
+    function addStepVisualization(step) {
+        const container = document.getElementById('steps-container');
+        const div = document.createElement('div');
+        div.className = 'step-card rounded-lg p-3 min-w-48 flex-shrink-0';
+        div.innerHTML = `
+        <div class="text-xs text-slate-400 mb-1">Bước ${step.stepNumber}</div>
+        <div class="text-sm text-slate-200">${step.description}</div>
+    `;
+        container.appendChild(div);
+        container.scrollLeft = container.scrollWidth;
+
+        const allSteps = container.querySelectorAll('.step-card');
+        allSteps.forEach((s, i) => s.classList.toggle('active', i === allSteps.length - 1));
+    }
+
+    function visualizeStep(step) {
+        if (!step) return;
+
+        updateDistanceTable(step);
+        updateStats(step);
+        updatePriorityQueue(step);
+
+        graphData.nodes.forEach(node => {
+            const status = step.status[node.id];
+            const distance = step.distances[node.id];
+
+            updateDistanceLabel(node.id, distance);
+            updateNodeAppearance(node.id, status);
+        });
+
+        if (step.edgeProcessing) {
+            const [from, to] = step.edgeProcessing.split('->');
+            updateEdgeAppearance(from, to, 'visited');
+        }
+    }
+
+    function showFinalPath() {
+        if (!algorithmResult || !algorithmResult.shortestPath || algorithmResult.shortestPath.length === 0) {
+            showNotification('Không tìm thấy đường đi!', 'error');
+            return;
+        }
+
+        const path = algorithmResult.shortestPath;
+
+        path.forEach(nodeId => updateNodeAppearance(nodeId, 'path'));
+        for (let i = 0; i < path.length - 1; i++) {
+            updateEdgeAppearance(path[i], path[i + 1], 'path');
+        }
+
+        showNotification(`🎯 Đường đi: ${path.join(' → ')} (Chi phí: ${algorithmResult.pathCost})`, 'success');
+    }
+
+    // ==================== ALGORITHM EXECUTION ====================
+    let isPlaying = false;
+    let playInterval = null;
+
+    async function runAlgorithm() {
+        if (isRunning) return;
+
+        try {
+            resetGraph();
+            isRunning = true;
+            document.getElementById('run-btn').disabled = true;
+            document.getElementById('run-btn').textContent = 'Đang tải...';
+
+            const result = await callAlgorithmAPI();
+            if (!result || !result.steps || result.steps.length === 0) throw new Error('Invalid response');
+
+            // Enable playback controls
+            document.getElementById('btn-play').disabled = false;
+            document.getElementById('btn-step-fwd').disabled = false;
+            document.getElementById('btn-step-back').disabled = false;
+            updateProgressBar();
+
+        } catch (error) {
+            console.error('Error:', error);
+            showNotification('Lỗi khi tải dữ liệu!', 'error');
+        } finally {
+            isRunning = false;
+            document.getElementById('run-btn').disabled = false;
+            document.getElementById('run-btn').innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg> Tải dữ liệu từ API`;
+        }
+    }
+
+    function togglePlayPause() {
+        if (!algorithmResult) return;
+        isPlaying ? pauseAnimation() : playAnimation();
+    }
+
+    function playAnimation() {
+        if (!algorithmResult || currentStepIndex >= algorithmResult.steps.length) {
+            // restart from beginning
+            currentStepIndex = 0;
+            resetVisuals();
+        }
+
+        isPlaying = true;
+        document.getElementById('icon-play').classList.add('hidden');
+        document.getElementById('icon-pause').classList.remove('hidden');
+
+        const delay = Math.max(200, 1000 / animationSpeed);
+        playInterval = setInterval(() => {
+            if (currentStepIndex >= algorithmResult.steps.length) {
+                pauseAnimation();
+                setTimeout(() => showFinalPath(), 300);
+                return;
+            }
+            applyStep(currentStepIndex);
+            currentStepIndex++;
+        }, delay);
+    }
+
+    function pauseAnimation() {
+        isPlaying = false;
+        clearInterval(playInterval);
+        document.getElementById('icon-play').classList.remove('hidden');
+        document.getElementById('icon-pause').classList.add('hidden');
+    }
+
+    function stepForward() {
+        if (isPlaying) pauseAnimation();
+        if (!algorithmResult) return;
+
+        if (currentStepIndex < algorithmResult.steps.length) {
+            applyStep(currentStepIndex);
+            currentStepIndex++;
+        }
+        if (currentStepIndex >= algorithmResult.steps.length) {
+            setTimeout(() => showFinalPath(), 300);
+        }
+    }
+
+    function stepBack() {
+        if (isPlaying) pauseAnimation();
+        if (!algorithmResult || currentStepIndex <= 0) return;
+
+        currentStepIndex = Math.max(0, currentStepIndex - 1);
+        // Replay from scratch up to currentStepIndex
+        resetVisuals();
+        for (let i = 0; i < currentStepIndex; i++) {
+            applyStep(i, /* silent= */ true);
+        }
+        updateProgressBar();
+    }
+
+    function seekToClick(event) {
+        if (!algorithmResult) return;
+        const track = document.getElementById('progress-track');
+        const rect = track.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const target = Math.floor(ratio * algorithmResult.steps.length);
+
+        if (isPlaying) pauseAnimation();
+        currentStepIndex = target;
+        resetVisuals();
+        for (let i = 0; i < currentStepIndex; i++) applyStep(i, true);
+        updateProgressBar();
+    }
+
+    function applyStep(index, silent = false) {
+        const step = algorithmResult.steps[index];
+        if (!step) return;
+
+        visualizeStep(step);
+        if (!silent) addStepVisualization(step);
+        updateProgressBar();
+    }
+
+    function resetVisuals() {
+        graphData.nodes.forEach(node => {
+            updateNodeAppearance(node.id, 'default');
+            updateDistanceLabel(node.id, Infinity);
+        });
+        graphData.edges.forEach(edge => updateEdgeAppearance(edge.from, edge.to, 'default'));
+        document.getElementById('steps-container').innerHTML = `
+            <div class="step-card active rounded-lg p-3 min-w-48 flex-shrink-0">
+                <div class="text-xs text-slate-400 mb-1">Bước 0</div>
+                <div class="text-sm text-slate-200">Khởi tạo: dist[${document.getElementById('start-node').value}] = 0</div>
+            </div>`;
+    }
+
+    function updateProgressBar() {
+        if (!algorithmResult) return;
+        const total = algorithmResult.steps.length;
+        const pct = total > 0 ? (currentStepIndex / total) * 100 : 0;
+        document.getElementById('progress-bar').style.width = pct + '%';
+        document.getElementById('pb-current').textContent = currentStepIndex;
+        document.getElementById('pb-total').textContent = total;
+
+        const step = algorithmResult.steps[Math.max(0, currentStepIndex - 1)];
+        document.getElementById('pb-desc').textContent = step ? step.description : '';
+    }
+
+    function resetGraph() {
+        if (animationTimeout) clearTimeout(animationTimeout);
+        pauseAnimation();
+
+        isRunning = false;
+        currentStepIndex = 0;
+        algorithmResult = null;
+
+        // Disable playback buttons
+        document.getElementById('btn-play').disabled = true;
+        document.getElementById('btn-step-fwd').disabled = true;
+        document.getElementById('btn-step-back').disabled = true;
+        document.getElementById('progress-bar').style.width = '0%';
+        document.getElementById('pb-current').textContent = '0';
+        document.getElementById('pb-total').textContent = '0';
+        document.getElementById('pb-desc').textContent = '';
+
+        graphData.nodes.forEach(node => {
+            updateNodeAppearance(node.id, 'default');
+            updateDistanceLabel(node.id, Infinity);
+        });
+
+        graphData.edges.forEach(edge => {
+            updateEdgeAppearance(edge.from, edge.to, 'default');
+        });
+
+        document.getElementById('steps-container').innerHTML = `
+        <div class="step-card active rounded-lg p-3 min-w-48 flex-shrink-0">
+            <div class="text-xs text-slate-400 mb-1">Bước 0</div>
+            <div class="text-sm text-slate-200">Khởi tạo: dist[${document.getElementById('start-node').value}] = 0</div>
+        </div>
+    `;
+
+        const tbody = document.getElementById('distance-table');
+        tbody.innerHTML = '';
+        graphData.nodes.forEach(node => {
+            const row = document.createElement('tr');
+            row.className = 'table-row border-t border-slate-700/30';
+            row.innerHTML = `
+            <td class="px-3 py-2 font-medium text-slate-200">${node.id}</td>
+            <td class="px-3 py-2 mono text-slate-500">◆◆◆</td>
+            <td class="px-3 py-2 mono text-purple-400">-</td>
+            <td class="px-3 py-2 text-slate-400">Chưa thăm</td>
+        `;
+            tbody.appendChild(row);
+        });
+
+        document.getElementById('current-step').textContent = '0';
+        document.getElementById('visited-count').textContent = '0';
+        document.getElementById('distance-value').textContent = '∞';
+        document.getElementById('priority-queue').innerHTML = '<span class="px-2 py-1 rounded bg-blue-500/20 text-blue-400 text-xs mono">(A, 0)</span>';
+
+        drawGraph();
+    }
+
+    // ==================== UI CONTROLS ====================
+    function selectAlgorithm(algo) {
+        currentAlgorithm = algo;
+
+        document.getElementById('btn-bellman').className = algo === 'bellman-ford'
+            ? 'w-full px-4 py-3 rounded-lg btn-primary text-white text-sm font-medium text-left flex items-center justify-between'
+            : 'w-full px-4 py-3 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center justify-between';
+
+        document.getElementById('btn-floyd').className = algo === 'floyd-warshall'
+            ? 'w-full px-4 py-3 rounded-lg btn-primary text-white text-sm font-medium text-left flex items-center justify-between'
+            : 'w-full px-4 py-3 rounded-lg btn-secondary text-slate-300 text-sm font-medium text-left flex items-center justify-between';
+
+        updateAlgorithmInfo(algo);
+        updateCodeDisplay(algo);
+        resetGraph();
+    }
+
+    function updateAlgorithmInfo(algo) {
+        const infos = {
+            'bellman-ford': `
+            <div class="card-gradient rounded-lg p-3 border border-slate-700/50">
+                <h3 class="font-semibold text-purple-400 mb-1">Bellman-Ford Algorithm</h3>
+                <p class="text-slate-400 text-xs leading-relaxed">Tìm đường đi ngắn nhất và phát hiện chu trình âm.</p>
+            </div>
+            <div class="card-gradient rounded-lg p-3 border border-slate-700/50">
+                <h3 class="font-medium text-slate-300 mb-1">Đặc điểm</h3>
+                <ul class="text-xs text-slate-400 space-y-1">
+                    <li class="flex items-start gap-2"><span class="text-emerald-400">✓</span>Hỗ trợ trọng số âm</li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-400">✓</span>Phát hiện chu trình âm</li>
+                    <li class="flex items-start gap-2"><span class="text-amber-400">!</span>Chậm hơn Dijkstra</li>
+                </ul>
+            </div>`,
+            'floyd-warshall': `
+            <div class="card-gradient rounded-lg p-3 border border-slate-700/50">
+                <h3 class="font-semibold text-cyan-400 mb-1">Floyd-Warshall Algorithm</h3>
+                <p class="text-slate-400 text-xs leading-relaxed">Tìm đường đi ngắn nhất giữa tất cả các cặp đỉnh.</p>
+            </div>
+            <div class="card-gradient rounded-lg p-3 border border-slate-700/50">
+                <h3 class="font-medium text-slate-300 mb-1">Đặc điểm</h3>
+                <ul class="text-xs text-slate-400 space-y-1">
+                    <li class="flex items-start gap-2"><span class="text-emerald-400">✓</span>All-pairs shortest path</li>
+                    <li class="flex items-start gap-2"><span class="text-emerald-400">✓</span>Dynamic Programming</li>
+                    <li class="flex items-start gap-2"><span class="text-amber-400">!</span>O(V³) complexity</li>
+                </ul>
+            </div>`
+        };
+
+        document.getElementById('algorithm-info').innerHTML = infos[algo];
+    }
+
+    function updateCodeDisplay(algo) {
+        const codes = {
+            'bellman-ford': `@Service
+public class BellmanFordService {
+    public AlgorithmResult execute(
+            Graph graph, String startNode, String endNode) {
+
+        Map<String, Integer> distances = new HashMap<>();
+        Map<String, String> previous = new HashMap<>();
+
+        // Initialize
+        for (var node : graph.getNodes()) {
+            distances.put(node.getId(), Integer.MAX_VALUE);
+        }
+        distances.put(startNode, 0);
+
+        // Relax edges V-1 times
+        for (int i = 0; i < n - 1; i++) {
+            for (Edge edge : graph.getEdges()) {
+                if (distances.get(u) + weight < distances.get(v)) {
+                    distances.put(v, distances.get(u) + weight);
+                    previous.put(v, u);
+                }
+            }
+        }
+
+        return AlgorithmResult.builder()
+                .finalDistances(distances)
+                .build();
+    }
+}`,
+            'floyd-warshall': `@Service
+public class FloydWarshallService {
+    public AlgorithmResult execute(
+            Graph graph, String startNode, String endNode) {
+
+        int n = nodes.size();
+        int[][] dist = new int[n][n];
+
+        // Floyd-Warshall
+        for (int k = 0; k < n; k++) {
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < n; j++) {
+                    if (dist[i][k] + dist[k][j] < dist[i][j]) {
+                        dist[i][j] = dist[i][k] + dist[k][j];
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+}`
+        };
+
+        document.getElementById('code-display').innerHTML = `<code>${codes[algo]}</code>`;
+    }
+
+    function switchTab(tab) {
+        const tabs = ['table', 'code', 'ai'];
+        const activeBase = 'flex-1 px-2 py-3 text-xs font-medium border-b-2 ';
+        const activeStyle  = activeBase + 'text-blue-400 border-blue-400 bg-slate-800/30';
+        const inactiveStyle = activeBase + 'text-slate-400 border-transparent hover:text-slate-300';
+        const aiActiveStyle = activeBase + 'text-violet-400 border-violet-400 bg-slate-800/30 flex items-center justify-center gap-1';
+        const aiInactiveStyle = activeBase + 'text-slate-400 border-transparent hover:text-slate-300 flex items-center justify-center gap-1';
+
+        document.getElementById('tab-table').className = tab === 'table' ? activeStyle : inactiveStyle;
+        document.getElementById('tab-code').className  = tab === 'code'  ? activeStyle : inactiveStyle;
+        document.getElementById('tab-ai').className    = tab === 'ai'    ? aiActiveStyle : aiInactiveStyle;
+
+        tabs.forEach(t => {
+            document.getElementById('content-' + t).classList.toggle('hidden', t !== tab);
+        });
+    }
+
+    // ==================== AI TUTOR ====================
+
+    async function sendAiQuestion() {
+        const input = document.getElementById('ai-input');
+        const question = input.value.trim();
+
+        if (!algorithmResult) {
+            appendAiMessage('bot', 'Bạn cần chạy một thuật toán trước nhé! Nhấn "Chạy Thuật Toán" rồi quay lại hỏi tôi.');
+            return;
+        }
+
+        if (!question) return;
+
+        input.value = '';
+        appendAiMessage('user', question);
+        await callAiTutor(question);
+    }
+
+    async function askQuickQuestion(question) {
+        if (!algorithmResult) {
+            switchTab('ai');
+            appendAiMessage('bot', 'Bạn cần chạy một thuật toán trước nhé! Nhấn "Chạy Thuật Toán" rồi quay lại hỏi tôi.');
+            return;
+        }
+        switchTab('ai');
+        appendAiMessage('user', question);
+        await callAiTutor(question);
+    }
+
+    async function callAiTutor(question) {
+        const btn = document.getElementById('ai-send-btn');
+        btn.disabled = true;
+
+        const typingId = appendAiTyping();
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/ai/explain`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    algorithmResult: algorithmResult,
+                    userQuestion: question
+                })
+            });
+
+            const data = await response.json();
+            removeTyping(typingId);
+
+            if (data.error) {
+                appendAiMessage('bot', '⚠️ ' + data.error);
+            } else {
+                appendAiMessage('bot', data.explanation);
+            }
+        } catch (e) {
+            removeTyping(typingId);
+            appendAiMessage('bot', '⚠️ Không thể kết nối backend. Đảm bảo Spring Boot đang chạy.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function appendAiMessage(role, text) {
+        const container = document.getElementById('ai-messages');
+        const isBot = role === 'bot';
+        const div = document.createElement('div');
+
+        if (isBot) {
+            div.className = 'flex gap-2';
+            div.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                </div>
+                <div class="flex-1">
+                    <p class="text-xs font-semibold text-violet-400 mb-1">AI Tutor</p>
+                    <div class="bg-slate-700/50 rounded-lg rounded-tl-none p-3 text-sm text-slate-200 leading-relaxed">${text.replace(/\n/g, '<br>')}</div>
+                </div>`;
+        } else {
+            div.className = 'flex justify-end';
+            div.innerHTML = `
+                <div class="max-w-[80%] bg-blue-600/30 border border-blue-500/30 rounded-lg rounded-tr-none p-3 text-sm text-slate-200 leading-relaxed">${text}</div>`;
+        }
+
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+        return div;
+    }
+
+    function appendAiTyping() {
+        const container = document.getElementById('ai-messages');
+        const id = 'typing-' + Date.now();
+        const div = document.createElement('div');
+        div.id = id;
+        div.className = 'flex gap-2';
+        div.innerHTML = `
+            <div class="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center flex-shrink-0">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            </div>
+            <div class="bg-slate-700/50 rounded-lg rounded-tl-none px-4 py-3 flex items-center gap-1">
+                <span class="w-2 h-2 bg-violet-400 rounded-full animate-bounce" style="animation-delay:0ms"></span>
+                <span class="w-2 h-2 bg-violet-400 rounded-full animate-bounce" style="animation-delay:150ms"></span>
+                <span class="w-2 h-2 bg-violet-400 rounded-full animate-bounce" style="animation-delay:300ms"></span>
+            </div>`;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+        return id;
+    }
+
+    function removeTyping(id) {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }
+
+    // Auto-notify AI tab after algorithm runs
+    function notifyAiTutorReady() {
+        const quickQ = document.getElementById('ai-quick-questions');
+        if (quickQ) {
+            quickQ.style.display = 'flex';
+        }
+    }
+
+    function updateSpeed() {
+        animationSpeed = parseFloat(document.getElementById('speed-slider').value);
+        document.getElementById('speed-label').textContent = animationSpeed + 'x';
+        if (isPlaying) {
+            pauseAnimation();
+            playAnimation();
+        }
+    }
+
+    function updateSelection() {
+        resetGraph();
+    }
+
+    function showNotification(message, type = 'info') {
+        const colors = {
+            success: 'bg-emerald-500',
+            error: 'bg-red-500',
+            info: 'bg-blue-500'
+        };
+
+        const div = document.createElement('div');
+        div.className = `fixed top-20 right-4 px-4 py-3 rounded-lg shadow-lg text-sm font-medium z-50 text-white ${colors[type]}`;
+        div.textContent = message;
+        document.body.appendChild(div);
+
+        setTimeout(() => {
+            div.style.opacity = '0';
+            div.style.transition = 'opacity 0.3s';
+            setTimeout(() => div.remove(), 300);
+        }, 3000);
+    }
+
+    // ==================== COMPARISON MODAL ====================
+    async function compareAlgorithms() {
+        const modal = document.getElementById('comparison-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        // Reset UI
+        document.getElementById('cmp-loading').classList.remove('hidden');
+        document.getElementById('cmp-cards').classList.add('hidden');
+        document.getElementById('cmp-charts').classList.add('hidden');
+        document.getElementById('cmp-complexity').classList.add('hidden');
+        document.getElementById('cmp-summary').classList.add('hidden');
+
+        const algos = [
+            { key: 'dijkstra',      label: 'Dijkstra',      color: 'blue',   gradient: 'from-blue-500 to-blue-600',     border: 'border-blue-500/40',   text: 'text-blue-400' },
+            { key: 'bellman-ford',  label: 'Bellman-Ford',  color: 'purple', gradient: 'from-purple-500 to-purple-600', border: 'border-purple-500/40', text: 'text-purple-400' },
+            { key: 'floyd-warshall',label: 'Floyd-Warshall',color: 'cyan',   gradient: 'from-cyan-500 to-cyan-600',     border: 'border-cyan-500/40',   text: 'text-cyan-400' },
+        ];
+
+        try {
+            document.getElementById('cmp-loading-text').textContent = 'Đang gọi 3 API song song...';
+
+            const savedAlgo = currentAlgorithm;
+
+            // Call all 3 in parallel
+            const promises = algos.map(a => {
+                currentAlgorithm = a.key;
+                return callAlgorithmAPI().then(r => ({ ...a, result: r })).catch(() => ({ ...a, result: null }));
+            });
+            const results = await Promise.all(promises);
+            currentAlgorithm = savedAlgo;
+
+            document.getElementById('cmp-loading').classList.add('hidden');
+
+            // Find bests
+            const valid = results.filter(r => r.result);
+            const minSteps = Math.min(...valid.map(r => r.result.steps.length));
+            const minTime  = Math.min(...valid.map(r => r.result.executionTimeMs));
+            const maxSteps = Math.max(...valid.map(r => r.result.steps.length)) || 1;
+            const maxTime  = Math.max(...valid.map(r => r.result.executionTimeMs)) || 1;
+
+            // --- CARDS ---
+            const cardsEl = document.getElementById('cmp-cards');
+            cardsEl.innerHTML = results.map(r => {
+                if (!r.result) return `
+                    <div class="card-gradient rounded-xl border border-slate-700 p-4 flex flex-col gap-3">
+                        <div class="text-sm font-bold ${r.text}">${r.label}</div>
+                        <div class="text-xs text-red-400">Không hỗ trợ trên đồ thị này</div>
+                    </div>`;
+
+                const res = r.result;
+                const dist = res.pathCost === 2147483647 ? '∞' : res.pathCost;
+                const path = res.shortestPath?.join(' → ') || '—';
+                const isFastestSteps = res.steps.length === minSteps;
+                const isFastestTime  = res.executionTimeMs === minTime;
+
+                return `
+                <div class="card-gradient rounded-xl border ${r.border} p-4 flex flex-col gap-3 relative overflow-hidden">
+                    ${isFastestSteps ? '<div class="absolute top-2 right-2 text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-medium">⚡ Ít bước nhất</div>' : ''}
+                    <div class="flex items-center gap-2 mt-1">
+                        <div class="w-2.5 h-2.5 rounded-full bg-gradient-to-br ${r.gradient}"></div>
+                        <span class="text-sm font-bold ${r.text}">${r.label}</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-700/40 rounded-lg p-2">
+                            <div class="text-slate-500 mb-0.5">Số bước</div>
+                            <div class="font-bold text-slate-100 mono">${res.steps.length}</div>
+                        </div>
+                        <div class="bg-slate-700/40 rounded-lg p-2">
+                            <div class="text-slate-500 mb-0.5">Thời gian</div>
+                            <div class="font-bold text-slate-100 mono">${res.executionTimeMs}ms</div>
+                        </div>
+                        <div class="bg-slate-700/40 rounded-lg p-2">
+                            <div class="text-slate-500 mb-0.5">Khoảng cách</div>
+                            <div class="font-bold text-emerald-400 mono">${dist}</div>
+                        </div>
+                        <div class="bg-slate-700/40 rounded-lg p-2 col-span-2">
+                            <div class="text-slate-500 mb-0.5">Đường đi</div>
+                            <div class="font-medium text-purple-300 mono truncate">${path}</div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            cardsEl.classList.remove('hidden');
+
+            // --- BAR CHARTS ---
+            const barColors = { blue: '#3b82f6', purple: '#a855f7', cyan: '#06b6d4' };
+
+            document.getElementById('chart-steps').innerHTML = results.filter(r => r.result).map(r => `
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="${r.text} w-24 flex-shrink-0">${r.label}</span>
+                    <div class="flex-1 bg-slate-700/50 rounded-full h-5 overflow-hidden">
+                        <div class="h-full rounded-full flex items-center pl-2 text-white font-medium transition-all duration-700"
+                             style="width:${Math.max(8, (r.result.steps.length / maxSteps) * 100)}%; background:${barColors[r.color]}">
+                            ${r.result.steps.length}
+                        </div>
+                    </div>
+                </div>`).join('');
+
+            document.getElementById('chart-time').innerHTML = results.filter(r => r.result).map(r => `
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="${r.text} w-24 flex-shrink-0">${r.label}</span>
+                    <div class="flex-1 bg-slate-700/50 rounded-full h-5 overflow-hidden">
+                        <div class="h-full rounded-full flex items-center pl-2 text-white font-medium transition-all duration-700"
+                             style="width:${Math.max(8, ((r.result.executionTimeMs || 0.1) / (maxTime || 0.1)) * 100)}%; background:${barColors[r.color]}">
+                            ${r.result.executionTimeMs}ms
+                        </div>
+                    </div>
+                </div>`).join('');
+
+            document.getElementById('cmp-charts').classList.remove('hidden');
+            document.getElementById('cmp-complexity').classList.remove('hidden');
+
+            // --- SUMMARY ---
+            const fastest = valid.reduce((a, b) => a.result.steps.length <= b.result.steps.length ? a : b);
+            const sameResult = valid.every(r => r.result.pathCost === valid[0].result.pathCost);
+            document.getElementById('cmp-summary').innerHTML = `
+                <div class="flex items-start gap-2">
+                    <span class="text-lg mt-0.5">💡</span>
+                    <div>
+                        <span class="font-semibold ${fastest.text}">${fastest.label}</span> thực hiện ít bước nhất trên đồ thị này (${fastest.result.steps.length} bước).
+                        ${sameResult ? ' Cả 3 thuật toán đều cho <span class="text-emerald-400 font-medium">cùng kết quả đường đi tối ưu</span> — đây là điều bình thường với đồ thị không có cạnh âm.' : ' Kết quả khác nhau có thể do đồ thị có đặc điểm đặc biệt.'}
+                        Với đồ thị này, nếu không có cạnh âm thì <span class="text-blue-400 font-medium">Dijkstra</span> là lựa chọn tối ưu nhất về hiệu năng.
+                    </div>
+                </div>`;
+            document.getElementById('cmp-summary').classList.remove('hidden');
+
+        } catch (error) {
+            document.getElementById('cmp-loading-text').textContent = '❌ Lỗi khi so sánh. Đảm bảo Spring Boot đang chạy.';
+        }
+    }
+
+    function closeComparisonModal() {
+        document.getElementById('comparison-modal').classList.add('hidden');
+        document.getElementById('comparison-modal').classList.remove('flex');
+    }
+
+    // ==================== EDIT MODE ====================
+    function toggleEditMode() {
+        const section = document.getElementById('edit-section');
+        const btn = document.getElementById('edit-mode-btn');
+        const hidden = section.classList.contains('hidden');
+
+        section.classList.toggle('hidden');
+
+        if (hidden) {
+            btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg> Đóng chỉnh sửa';
+            btn.className = 'w-full px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-medium flex items-center justify-center gap-2';
+        } else {
+            btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg> Chỉnh sửa đồ thị';
+            btn.className = 'w-full px-4 py-2 rounded-lg btn-secondary text-slate-300 text-sm font-medium flex items-center justify-center gap-2';
+        }
+    }
+
+    function updateNodeSelects() {
+        ['start-node', 'end-node', 'edit-from', 'edit-to'].forEach(id => {
+            const select = document.getElementById(id);
+            const value = select.value;
+            select.innerHTML = graphData.nodes.map(n =>
+                `<option value="${n.id}"${value === n.id ? ' selected' : ''}>Node ${n.id}</option>`
+            ).join('');
+        });
+    }
+
+    // ==================== INIT ====================
+    function init() {
+        updateNodeSelects();
+        updateAlgorithmInfo('bellman-ford');
+        updateCodeDisplay('bellman-ford');
+        drawGraph();
+        resetGraph();
+
+        // Test backend connection
+        fetch(`${API_BASE_URL}/algorithm/health`)
+            .then(r => r.text())
+            .then(() => {
+                console.log('✅ Backend connected');
+                updateConnectionStatus(true);
+            })
+            .catch(() => {
+                console.error('❌ Backend disconnected');
+                updateConnectionStatus(false);
+            });
+
+        window.addEventListener('resize', drawGraph);
+    }
+
+    init();
+</script>
+</body>
+</html>

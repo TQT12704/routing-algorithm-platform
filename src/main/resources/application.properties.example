@@ -1,0 +1,4 @@
+# Copy file này thành application.properties và điền key của bạn
+ai.provider=groq
+groq.api.key=YOUR_GROQ_API_KEY_HERE
+gemini.api.key=YOUR_GEMINI_API_KEY_HERE
